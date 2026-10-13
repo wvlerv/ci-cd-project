@@ -1,0 +1,70 @@
+trigger:
+  branches:
+    include:
+      - main
+      - feature/*
+
+variables:
+  dockerRegistryServiceConnection: 'dockerhub-connection'
+  imageRepository: 'wvlerv/ci-cd'
+  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+
+stages:
+  - stage: Pre_Build
+    displayName: '1. Pre-Build Analysis'
+    jobs:
+      - job: Pre_Build_Analysis
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+          - script: |
+              echo " Starting Pipeline for Maven Project..."
+              echo "Branch: $(Build.SourceBranchName)"
+              echo "Build ID: $(Build.BuildId)"
+            displayName: 'Log Info Messages'
+
+  - stage: Project_Build_and_Test
+    displayName: '2. Build and Test Maven'
+    dependsOn: Pre_Build
+    condition: succeeded()
+    jobs:
+      - job: Build_And_Test
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+
+          - task: Maven@4
+            displayName: 'Run Maven Tests and Package'
+            inputs:
+              mavenPomFile: 'pom.xml'
+              goals: 'clean test'
+              publishJUnitResults: true
+              testResultsFiles: '**/target/surefire-reports/TEST-*.xml'
+              javaHomeOption: 'JDKVersion'
+              jdkVersionOption: '1.21'
+
+  - stage: Docker_Build_and_Push
+    displayName: '3. Docker Build and Push'
+    dependsOn:
+      - Pre_Build
+      - Project_Build_and_Test
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Build_and_Push
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+
+          - task: Docker@2
+            displayName: 'Build and Push Docker Image'
+            inputs:
+              command: 'buildAndPush'
+              containerRegistry: '$(dockerRegistryServiceConnection)'
+              repository: '$(imageRepository)'
+              dockerfile: '$(dockerfilePath)'
+              tags: |
+                $(Build.BuildId)
+                latest

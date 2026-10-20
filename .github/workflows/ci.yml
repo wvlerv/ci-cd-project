@@ -27,7 +27,6 @@ jobs:
       - name: Build and Test with Maven
         run: mvn clean test package
 
-
   docker-pack-n-push:
     needs: build-n-test
     uses: ./.github/workflows/docker-pack-n-push.yml

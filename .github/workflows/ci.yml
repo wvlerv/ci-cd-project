@@ -31,7 +31,7 @@ jobs:
     needs: build-n-test
     uses: ./.github/workflows/docker-pack-n-push.yml
     with:
-      image_name: '${{ secrets.DOCKERHUB_USERNAME }}/foodly-backend'
+      image_name: 'foodly-backend'
       tag: 'latest'
       push_to_hub: ${{ github.ref == 'refs/heads/main' }}
     secrets:

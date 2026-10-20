@@ -39,7 +39,7 @@ jobs:
           context: .
           file: ./Dockerfile
           push: ${{ inputs.push_to_hub }}
-          tags: ${{ inputs.image_name }}:${{ inputs.tag }}
+          tags: ${{ secrets.dockerhub_username }}/${{ inputs.image_name }}:${{ inputs.tag }}
 
       - name: Save Docker Image to tar
         if: inputs.push_to_hub == false

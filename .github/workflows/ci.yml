@@ -1,0 +1,39 @@
+name: Main CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'feature/*'
+      - 'bugfix/*'
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+
+jobs:
+  build-n-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and Test with Maven
+        run: mvn clean test package
+
+  docker-pack-n-push:
+    needs: build-n-test
+    uses: ./.github/workflows/docker-pack-n-push.yml
+    with:
+      image_name: 'foodly-backend'
+      tag: 'latest'
+      push_to_hub: ${{ github.ref == 'refs/heads/main' }}
+    secrets:
+      dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
+      dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}

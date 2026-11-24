@@ -1,39 +1,21 @@
 package com.foodly.backend.entity;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
-/**
- * Entity class representing a dish in the menu. Contains nutritional information and
- * allergen data.
- */
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "dishes")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Dish {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)
-	private UUID id;
+	private java.util.UUID id;
 
 	@Column(nullable = false)
 	private String name;
@@ -44,37 +26,45 @@ public class Dish {
 	@Column(nullable = false)
 	private BigDecimal price;
 
-	private BigDecimal weight;
+	public Dish() {
+	}
 
-	@Column(name = "image_url")
-	private String imageUrl;
+	public Dish(String name, String description, BigDecimal price) {
+		this.name = name;
+		this.description = description;
+		this.price = price;
+	}
 
-	@Column(name = "is_available")
-	@Builder.Default
-	private boolean isAvailable = true;
+	public java.util.UUID getId() {
+		return id;
+	}
 
-	private BigDecimal calories;
+	public void setId(java.util.UUID id) {
+		this.id = id;
+	}
 
-	private BigDecimal proteins;
+	public String getName() {
+		return name;
+	}
 
-	private BigDecimal fats;
+	public void setName(String name) {
+		this.name = name;
+	}
 
-	private BigDecimal carbohydrates;
+	public String getDescription() {
+		return description;
+	}
 
-	@ElementCollection
-	private List<String> allergens;
+	public void setDescription(String description) {
+		this.description = description;
+	}
 
-	@OneToMany(mappedBy = "dish", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
-	@Builder.Default
-	private List<DishIngredient> recipe = new ArrayList<>();
+	public BigDecimal getPrice() {
+		return price;
+	}
 
-	/**
-	 * Adds an ingredient to the dish recipe.
-	 * @param ingredient the ingredient to add
-	 */
-	public void addIngredient(DishIngredient ingredient) {
-		recipe.add(ingredient);
-		ingredient.setDish(this);
+	public void setPrice(BigDecimal price) {
+		this.price = price;
 	}
 
 }

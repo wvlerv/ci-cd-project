@@ -27,12 +27,27 @@ jobs:
       - name: Build and Test with Maven
         run: mvn clean test package
 
-  docker-pack-n-push:
+  backend-docker-pack-n-push:
     needs: build-n-test
     uses: ./.github/workflows/docker-pack-n-push.yml
     with:
       image_name: 'ci-cd'
       tag: 'latest'
+      context: '.'
+      dockerfile: './Dockerfile'
+      push_to_hub: ${{ github.ref == 'refs/heads/main' }}
+    secrets:
+      dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
+      dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  frontend-docker-pack-n-push:
+    needs: build-n-test
+    uses: ./.github/workflows/docker-pack-n-push.yml
+    with:
+      image_name: 'ci-cd-frontend'
+      tag: 'latest'
+      context: './frontend'
+      dockerfile: './frontend/Dockerfile'
       push_to_hub: ${{ github.ref == 'refs/heads/main' }}
     secrets:
       dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}

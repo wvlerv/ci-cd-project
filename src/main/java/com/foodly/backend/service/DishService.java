@@ -1,120 +1,80 @@
 package com.foodly.backend.service;
 
-import io.micrometer.core.instrument.Counter;
-import com.foodly.backend.dto.DishResponseDto;
+import com.foodly.backend.dto.DishRequest;
+import com.foodly.backend.dto.DishResponse;
 import com.foodly.backend.entity.Dish;
+import com.foodly.backend.exception.DishNotFoundException;
+import com.foodly.backend.exception.InvalidDishException;
 import com.foodly.backend.repository.DishRepository;
-import io.micrometer.core.instrument.MeterRegistry;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import org.springframework.stereotype.Service;
+
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Service for managing dishes and applying filters. Implements the "Fit my day" logic
- * (Story 2.1) with BigDecimal precision (Fix Bug #12). Integrates SLF4J logging and
- * Micrometer metrics (Lab 3).
- */
 @Service
-@RequiredArgsConstructor
 public class DishService {
-
-	private static final Logger logger = LoggerFactory.getLogger(DishService.class);
 
 	private final DishRepository dishRepository;
 
-	private final MeterRegistry meterRegistry;
-
-	private Counter getFilterCounter() {
-		return meterRegistry.counter("foodly_filter_used_total");
+	public DishService(DishRepository dishRepository) {
+		this.dishRepository = dishRepository;
 	}
 
-	/**
-	 * Retrieve all available dishes with optional sorting.
-	 * @param sortBy "proteins" or "calories" to sort by that field; null for default
-	 * (name)
-	 * @return List of available dishes as DTOs
-	 */
-	public List<DishResponseDto> getAllDishes(String sortBy, boolean isManagerOrAdmin) {
-		List<Dish> dishes;
-		List<String> allowedSorts = List.of("proteins", "calories", "fats", "carbs");
-
-		if (sortBy != null && allowedSorts.contains(sortBy.toLowerCase())) {
-			dishes = isManagerOrAdmin ? dishRepository.findAllSortedForAdmin(sortBy.toLowerCase())
-					: dishRepository.findAllAvailableSorted(sortBy.toLowerCase());
-		}
-		else {
-			dishes = isManagerOrAdmin ? dishRepository.findAllForAdmin() : dishRepository.findAllAvailable();
-		}
-
-		logger.info("Catalog loaded: {} dishes (Admin mode: {})", dishes.size(), isManagerOrAdmin);
-		return dishes.stream().map(DishResponseDto::from).collect(Collectors.toList());
+	public DishResponse create(DishRequest request) {
+		validate(request);
+		Dish dish = new Dish(request.name().trim(), request.description(), request.price());
+		Dish saved = dishRepository.save(dish);
+		return DishResponse.from(saved);
 	}
 
-	/**
-	 * Implements the "Fit my day" filter (Story 2.1). Filters dishes where calories <=
-	 * remainingKcal using BigDecimal precision (Fix Bug #12).
-	 * @param remainingKcal The remaining kilocalories available for the user's day
-	 * @param sortBy "proteins" or "calories" to sort by that field; null for default
-	 * (name)
-	 * @return List of dishes that fit within the remaining kilocalories
-	 */
-	public List<DishResponseDto> fitMyDay(BigDecimal remainingKcal, String sortBy) {
-		if (remainingKcal != null && remainingKcal.compareTo(BigDecimal.ZERO) <= 0) {
-			logger.warn("User attempted to filter with zero or negative calories: {}", remainingKcal);
-		}
-		getFilterCounter().increment();
-
-		List<Dish> dishes;
-
-		List<String> allowedSorts = List.of("proteins", "calories", "fats", "carbs");
-		if (sortBy != null && allowedSorts.contains(sortBy.toLowerCase())) {
-			dishes = dishRepository.findAllAvailableSorted(sortBy.toLowerCase());
-		}
-		else {
-			dishes = dishRepository.findAllAvailable();
-		}
-
-		if (remainingKcal == null) {
-			return dishes.stream().map(DishResponseDto::from).collect(Collectors.toList());
-		}
-
-		if (remainingKcal.compareTo(BigDecimal.ZERO) <= 0) {
-			List<Dish> lightestDishes = dishRepository.findAllAvailableSorted("calories");
-			List<DishResponseDto> response = lightestDishes.stream()
-				.map(DishResponseDto::from)
-				.collect(Collectors.toList());
-
-			logger.info("'Fit my day' fallback applied: returning lightest dishes for limit {}", remainingKcal);
-			return response;
-		}
-
-		List<DishResponseDto> filtered = dishes.stream().filter(dish -> {
-			if (dish.getCalories() == null)
-				return false;
-			return dish.getCalories()
-				.setScale(0, RoundingMode.HALF_UP)
-				.compareTo(remainingKcal.setScale(0, RoundingMode.HALF_UP)) <= 0;
-		}).map(DishResponseDto::from).collect(Collectors.toList());
-
-		logger.info("'Fit my day' applied: {} dishes found for limit {}", filtered.size(), remainingKcal);
-		return filtered;
+	public DishResponse getById(UUID id) {
+		validate(id);
+		return DishResponse.from(findById(id));
 	}
 
-	@Transactional
-	public void toggleAvailability(UUID dishId, boolean available) {
-		Dish dish = dishRepository.findById(dishId)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dish not found"));
+	public List<DishResponse> getAll() {
+		return dishRepository.findAll().stream().map(DishResponse::from).toList();
+	}
 
-		dish.setAvailable(available);
+	public DishResponse update(UUID id, DishRequest request) {
+		validate(id);
+		validate(request);
+		Dish dish = findById(id);
+		dish.setName(request.name().trim());
+		dish.setDescription(request.description());
+		dish.setPrice(request.price());
+		return DishResponse.from(dishRepository.save(dish));
+	}
+
+	public void delete(UUID id) {
+		validate(id);
+		findById(id);
+		dishRepository.deleteById(id);
+	}
+
+	private Dish findById(UUID id) {
+		return dishRepository.findById(id).orElseThrow(DishNotFoundException::new);
+	}
+
+	private void validate(UUID id) {
+		if (id == null) {
+			throw new InvalidDishException("Dish ID is required");
+		}
+	}
+
+	private void validate(DishRequest request) {
+		if (request == null) {
+			throw new InvalidDishException("Request body is required");
+		}
+		if (request.name() == null || request.name().trim().isEmpty()) {
+			throw new InvalidDishException("Dish name is required");
+		}
+		if (request.price() == null) {
+			throw new InvalidDishException("Dish price is required");
+		}
+		if (request.price().signum() < 0) {
+			throw new InvalidDishException("Dish price cannot be negative");
+		}
 	}
 
 }

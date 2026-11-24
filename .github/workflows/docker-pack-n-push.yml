@@ -12,6 +12,12 @@ on:
       push_to_hub:
         type: boolean
         default: false
+      context:
+        type: string
+        default: '.'
+      dockerfile:
+        type: string
+        default: './Dockerfile'
     secrets:
       dockerhub_username:
       dockerhub_token:
@@ -36,15 +42,15 @@ jobs:
       - name: Build and Push Docker Image
         uses: docker/build-push-action@v5
         with:
-          context: .
-          file: ./Dockerfile
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
           push: ${{ inputs.push_to_hub }}
           tags: ${{ secrets.dockerhub_username }}/${{ inputs.image_name }}:${{ inputs.tag }}
 
       - name: Save Docker Image to tar
         if: inputs.push_to_hub == false
         run: |
-          docker build -t ${{ inputs.image_name }}:${{ inputs.tag }} .
+          docker build -t ${{ inputs.image_name }}:${{ inputs.tag }} -f ${{ inputs.dockerfile }} ${{ inputs.context }}
           mkdir -p build-artifacts
           docker save ${{ inputs.image_name }}:${{ inputs.tag }} -o build-artifacts/docker-image.tar
 

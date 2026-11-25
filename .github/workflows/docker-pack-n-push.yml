@@ -18,6 +18,9 @@ on:
       dockerfile:
         type: string
         default: './Dockerfile'
+      artifact_name:
+        type: string
+        default: 'docker-image-artifact'
     secrets:
       dockerhub_username:
       dockerhub_token:
@@ -58,6 +61,6 @@ jobs:
         if: inputs.push_to_hub == false
         uses: actions/upload-artifact@v4
         with:
-          name: docker-image-artifact
+          name: ${{ inputs.artifact_name }}
           path: build-artifacts/docker-image.tar
           retention-days: 1

@@ -1,0 +1,49 @@
+backend:
+  replicaCount: 1
+  image:
+    repository: dishes-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+    type: ClusterIP
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: dishes-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    port: 80
+    type: ClusterIP
+
+migration:
+  image:
+    repository: dishes-migration
+    tag: latest
+    pullPolicy: IfNotPresent
+  backoffLimit: 3
+
+postgres:
+  image:
+    repository: postgres
+    tag: 17-alpine
+    pullPolicy: IfNotPresent
+  service:
+    port: 5432
+  database: foodly_db
+  username: foodly_user
+  password: change-me-in-helm
+  persistence:
+    enabled: true
+    createStorageClass: false
+    storageClass: hostpath
+    size: 1Gi
+
+ingress:
+  enabled: true
+  className: nginx
+  host: foodly.local
+
+backendUrl: http://backend-service:8080

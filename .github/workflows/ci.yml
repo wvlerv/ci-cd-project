@@ -35,6 +35,7 @@ jobs:
       tag: 'latest'
       context: '.'
       dockerfile: './Dockerfile'
+      artifact_name: 'backend-docker-image'
       push_to_hub: ${{ github.ref == 'refs/heads/main' }}
     secrets:
       dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -48,7 +49,50 @@ jobs:
       tag: 'latest'
       context: './frontend'
       dockerfile: './frontend/Dockerfile'
+      artifact_name: 'frontend-docker-image'
       push_to_hub: ${{ github.ref == 'refs/heads/main' }}
     secrets:
       dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
       dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  migration-docker-pack-n-push:
+    needs: build-n-test
+    uses: ./.github/workflows/docker-pack-n-push.yml
+    with:
+      image_name: 'ci-cd-migration'
+      tag: 'latest'
+      context: './migration-job'
+      dockerfile: './migration-job/Dockerfile'
+      artifact_name: 'migration-docker-image'
+      push_to_hub: ${{ github.ref == 'refs/heads/main' }}
+    secrets:
+      dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
+      dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  helm-chart:
+    needs:
+      - backend-docker-pack-n-push
+      - frontend-docker-pack-n-push
+      - migration-docker-pack-n-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint Helm chart
+        run: helm lint k8s
+
+      - name: Package Helm chart
+        run: |
+          mkdir -p build-artifacts
+          helm package k8s --destination build-artifacts
+
+      - name: Upload Helm chart artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-chart-artifact
+          path: build-artifacts/*.tgz
+          retention-days: 7

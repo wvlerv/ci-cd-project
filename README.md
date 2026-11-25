@@ -1,38 +1,80 @@
-# Foodly Backend
+# CI/CD Distributed Dishes System
 
-Foodly Backend is a Spring Boot web service for managing users, dishes, orders, nutrition data, and authentication for a food ordering and tracking application.
+This project contains a Spring Boot/JPA dishes service, a React frontend, a PostgreSQL database, a migration Job, Docker images, and a Helm chart.
 
 ## Technology Stack
 
-- Language: Java
-- Framework: Spring Boot
-- Build tool: Maven
+- Backend: Java 21, Spring Boot, Spring Data JPA
+- Frontend: React, Vite, Nginx
 - Database: PostgreSQL
+- Migration job: Spring Boot, PostgreSQL JDBC, JdbcTemplate
+- Deployment: Kubernetes and Helm
+- CI: GitHub Actions
 
-## Build and Run with Docker
+## Run Locally
 
-Build the Docker image:
+```powershell
+# Database
+docker compose up -d
 
-```bash
-docker build -t foodly-backend .
+# Backend
+.\mvnw.cmd spring-boot:run
+
+# Frontend
+cd frontend
+npm.cmd install
+npm.cmd run dev
+
+# Migration job
+cd migration-job
+mvn spring-boot:run
 ```
 
-Run the container:
+## Package the Docker Images
 
-```bash
-docker run --rm -p 8080:8080 ^
-  -e DB_HOST=host.docker.internal ^
-  -e DB_PORT=5432 ^
-  -e DB_NAME=foodly_db ^
-  -e DB_USER=foodly_user ^
-  -e DB_PASSWORD=foodly_pass ^
-  -e JWT_SECRET=your_secret_key_here ^
-  -e JWT_EXPIRATION=86400000 ^
-  foodly-backend
+Backend:
+
+```powershell
+docker build -t ci-cd-backend .
 ```
 
-## Run Tests
+Frontend:
 
-```bash
-./mvnw test
+```powershell
+docker build -t ci-cd-frontend frontend
 ```
+
+Migration job:
+
+```powershell
+docker build -t ci-cd-migration migration-job
+```
+
+## Package the Helm Chart
+
+```powershell
+helm lint k8s
+helm package k8s --destination build-artifacts
+```
+
+The generated `.tgz` artifact is also uploaded by GitHub Actions as `helm-chart-artifact`.
+
+## Install the Helm Chart
+
+```powershell
+helm upgrade --install foodly k8s \
+  --set postgres.password=change-this-password \
+  --set backend.image.repository=docker.io/YOUR_DOCKERHUB_USER/ci-cd \
+  --set frontend.image.repository=docker.io/YOUR_DOCKERHUB_USER/ci-cd-frontend \
+  --set migration.image.repository=docker.io/YOUR_DOCKERHUB_USER/ci-cd-migration
+```
+
+Check the installation:
+
+```powershell
+kubectl get pods
+kubectl get jobs
+kubectl get pvc
+```
+
+The migration Job runs after install or upgrade and creates/seeds the `dishes` table before application use.

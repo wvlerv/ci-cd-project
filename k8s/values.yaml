@@ -18,6 +18,14 @@ frontend:
     port: 80
     type: ClusterIP
 
+databaseBackupController:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: databasebackup-controller
+    tag: latest
+    pullPolicy: IfNotPresent
+
 migration:
   image:
     repository: dishes-migration
@@ -34,7 +42,7 @@ postgres:
     port: 5432
   database: foodly_db
   username: foodly_user
-  password: change-me-in-helm
+  password: foodly_db_password
   persistence:
     enabled: true
     createStorageClass: false

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: backup-shell
+  namespace: demo
+spec:
+  restartPolicy: Never
+  containers:
+    - name: backup-shell
+      image: postgres:17-alpine
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: backups
+          mountPath: /backups
+  volumes:
+    - name: backups
+      persistentVolumeClaim:
+        claimName: postgres-backups

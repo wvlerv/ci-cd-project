@@ -78,3 +78,49 @@ kubectl get pvc
 ```
 
 The migration Job runs after install or upgrade and creates/seeds the `dishes` table before application use.
+
+## DatabaseBackup custom controller
+
+Register the custom resource:
+
+```powershell
+kubectl apply -f k8s-backup/databasebackup-crd.yaml
+kubectl wait --for=condition=Established crd/databasebackups.backup.example.com
+kubectl apply -f k8s-backup/demo
+kubectl apply -f k8s-backup/databasebackup.yaml
+```
+
+Update the `users-db-connection` Secret with the real PostgreSQL host and credentials before creating the custom resource.
+
+Demonstrate reconciliation:
+
+```powershell
+kubectl get databasebackups.backup.example.com -n demo
+kubectl get cronjobs -n demo
+kubectl edit databasebackup users-db-backup -n demo
+kubectl delete cronjob users-db-backup -n demo
+kubectl get cronjobs -n demo
+```
+
+Create and run a manual backup:
+
+```powershell
+kubectl create job backup-manual --from=cronjob/users-db-backup -n demo
+kubectl wait --for=condition=complete job/backup-manual -n demo --timeout=120s
+kubectl logs job/backup-manual -n demo
+```
+
+Validate the CRD:
+
+```powershell
+kubectl create --dry-run=server -f k8s-backup/demo/databasebackup-invalid-validation.yaml
+```
+
+Check controller permissions:
+
+```powershell
+$sa = "system:serviceaccount:demo:databasebackup-controller"
+kubectl auth can-i list databasebackups.backup.example.com -n demo --as=$sa
+kubectl auth can-i create cronjobs.batch -n demo --as=$sa
+kubectl auth can-i list secrets -n demo --as=$sa
+```

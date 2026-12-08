@@ -1,0 +1,24 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: databasebackup-controller
+  namespace: demo
+rules:
+  - apiGroups:
+      - backup.example.com
+    resources:
+      - databasebackups
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - batch
+    resources:
+      - cronjobs
+    verbs:
+      - get
+      - create
+      - update
+      - list
+      - watch

@@ -69,11 +69,26 @@ jobs:
       dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
       dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}
 
+  controller-docker-pack-n-push:
+    needs: build-n-test
+    uses: ./.github/workflows/docker-pack-n-push.yml
+    with:
+      image_name: 'databasebackup-controller'
+      tag: 'latest'
+      context: './databasebackup-controller'
+      dockerfile: './databasebackup-controller/Dockerfile'
+      artifact_name: 'databasebackup-controller-docker-image'
+      push_to_hub: ${{ github.ref == 'refs/heads/main' }}
+    secrets:
+      dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
+      dockerhub_token: ${{ secrets.DOCKERHUB_TOKEN }}
+
   helm-chart:
     needs:
       - backend-docker-pack-n-push
       - frontend-docker-pack-n-push
       - migration-docker-pack-n-push
+      - controller-docker-pack-n-push
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
